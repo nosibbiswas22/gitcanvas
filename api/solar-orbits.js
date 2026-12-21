@@ -1,32 +1,63 @@
-export default async function handler(req, res) {
-  const { username = 'nosibbiswas22', mode = 'dark' } = req.query;
+function escapeXml(value) {
+  return String(value).replace(/[<>&"']/g, character => ({
+    '<': '&lt;',
+    '>': '&gt;',
+    '&': '&amp;',
+    '"': '&quot;',
+    "'": '&apos;'
+  }[character]));
+}
 
+function getAvatarUrl(requestedAvatar, profileAvatar) {
+  for (const candidate of [requestedAvatar, profileAvatar]) {
+    if (!candidate) continue;
+    try {
+      const url = new URL(candidate);
+      if (url.protocol === 'https:' && url.hostname === 'avatars.githubusercontent.com') {
+        return url.toString();
+      }
+    } catch {
+      continue;
+    }
+  }
+  return '';
+}
+
+export default async function handler(req, res) {
+  const { username = 'nosibbiswas22', mode = 'dark', avatar } = req.query;
+  const safeUsername = String(username).replace(/[^a-zA-Z0-9-]/g, '').slice(0, 39) || 'nosibbiswas22';
   const headers = {
     'User-Agent': 'solar-orbits-svg',
     ...(process.env.GITHUB_TOKEN ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {})
   };
 
   try {
-    // 1. Fetch user profile, repositories, and recent public events in parallel
     const [userRes, reposRes, eventsRes] = await Promise.all([
-      fetch(`https://api.github.com/users/${username}`, { headers }),
-      fetch(`https://api.github.com/users/${username}/repos?per_page=100&type=owner`, { headers }),
-      fetch(`https://api.github.com/users/${username}/events/public?per_page=30`, { headers })
+      fetch(`https://api.github.com/users/${encodeURIComponent(safeUsername)}`, { headers }),
+      fetch(`https://api.github.com/users/${encodeURIComponent(safeUsername)}/repos?per_page=100&type=owner`, { headers }),
+      fetch(`https://api.github.com/users/${encodeURIComponent(safeUsername)}/events/public?per_page=30`, { headers })
     ]);
 
-    const userData = await userRes.json();
-    const repos = await reposRes.json();
-    const events = await eventsRes.json();
-
-    // 2. Convert avatar to Base64 so GitHub's camo proxy renders it
-    let avatarBase64 = '';
-    if (userData.avatar_url) {
-      const avatarRes = await fetch(userData.avatar_url);
-      const avatarBuffer = await avatarRes.arrayBuffer();
-      avatarBase64 = `data:image/png;base64,${Buffer.from(avatarBuffer).toString('base64')}`;
+    if (!userRes.ok || !reposRes.ok || !eventsRes.ok) {
+      throw new Error(`GitHub API request failed (${userRes.status}/${reposRes.status}/${eventsRes.status})`);
     }
 
-    // 3. Tally languages across non-fork repositories
+    const [userData, repos, events] = await Promise.all([
+      userRes.json(),
+      reposRes.json(),
+      eventsRes.json()
+    ]);
+    const safeAvatarUrl = getAvatarUrl(avatar, userData.avatar_url);
+
+    let avatarImage = '';
+    if (safeAvatarUrl) {
+      const avatarRes = await fetch(safeAvatarUrl, { headers: { 'User-Agent': 'solar-orbits-svg' } });
+      if (!avatarRes.ok) throw new Error(`GitHub avatar request failed (${avatarRes.status})`);
+      const avatarBuffer = await avatarRes.arrayBuffer();
+      const contentType = avatarRes.headers.get('content-type') || 'image/jpeg';
+      avatarImage = `data:${contentType};base64,${Buffer.from(avatarBuffer).toString('base64')}`;
+    }
+
     const langMap = {};
     let totalCount = 0;
     if (Array.isArray(repos)) {
@@ -39,9 +70,9 @@ export default async function handler(req, res) {
     }
 
     const langColors = {
-      JavaScript: '#f7df1e',
+      JavaScript: '#f1e05a',
       HTML: '#e34c26',
-      CSS: '#563d7c',
+      CSS: '#ab8fc7',
       SCSS: '#c6538c',
       Java: '#b07219',
       C: '#555555',
@@ -49,7 +80,14 @@ export default async function handler(req, res) {
       Python: '#3572A5',
       TypeScript: '#3178c6'
     };
-
+    const langLabels = {
+      JavaScript: 'JS',
+      TypeScript: 'TS',
+      Java: 'J',
+      Python: 'Py',
+      HTML: '5',
+      CSS: '3'
+    };
     const topLangs = Object.entries(langMap)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 5)
@@ -57,142 +95,111 @@ export default async function handler(req, res) {
         name,
         count,
         pct: Math.round((count / (totalCount || 1)) * 100),
-        color: langColors[name] || '#38bdf8'
+        color: langColors[name] || '#38bdf8',
+        label: langLabels[name] || name.slice(0, 2)
       }));
 
-    // 4. Extract up to 2 unique recent PushEvent repositories for shooting stars
     const recentRepos = [];
     if (Array.isArray(events)) {
-      for (const ev of events) {
-        if (ev.type === 'PushEvent' && ev.repo?.name) {
-          const shortName = ev.repo.name.split('/')[1] || ev.repo.name;
-          if (!recentRepos.includes(shortName)) {
-            recentRepos.push(shortName);
-          }
+      for (const event of events) {
+        if (event.type === 'PushEvent' && event.repo?.name) {
+          const shortName = event.repo.name.split('/')[1] || event.repo.name;
+          if (!recentRepos.includes(shortName)) recentRepos.push(shortName);
           if (recentRepos.length === 2) break;
         }
       }
     }
 
-    // 5. Generate background stars
-    const stars = Array.from({ length: 45 }, (_, i) => {
-      const sx = ((i * 173) % 780) + 10;
-      const sy = ((i * 97) % 420) + 15;
-      const r = (i % 3 === 0) ? 1.3 : 0.8;
-      const delay = (i % 5) * 0.7;
-      return `<circle cx="${sx}" cy="${sy}" r="${r}" fill="#ffffff" opacity="0.5" class="star" style="animation-delay:${delay}s" />`;
+    const stars = Array.from({ length: 110 }, (_, index) => {
+      const x = (index * 173) % 880;
+      const y = (index * 97) % 520;
+      const radius = [0.4, 0.6, 0.8, 1, 1.2][index % 5];
+      const opacity = 0.23 + ((index * 13) % 57) / 100;
+      return `<circle cx="${x}" cy="${y}" r="${radius}" fill="#fff" opacity="${opacity.toFixed(2)}"/>`;
     }).join('');
 
-    // 6. Build elliptical orbits & animated planets with moons
-    const cx = 400;
-    const cy = 225;
-
-    const orbitsAndPlanets = topLangs.map((lang, idx) => {
-      const rx = 115 + idx * 45;
-      const ry = 55 + idx * 22;
-      const duration = 18 + idx * 7; // Outer planets orbit slower
-      const orbitPathId = `orbitPath-${idx}`;
-      // Full ellipse path starting at right vertex
-      const pathD = `M ${cx + rx} ${cy} A ${rx} ${ry} 0 1 0 ${cx - rx} ${cy} A ${rx} ${ry} 0 1 0 ${cx + rx} ${cy}`;
-
-      // Draw up to 4 tiny moons representing repo count
-      const moonCount = Math.min(lang.count, 4);
-      const moons = Array.from({ length: moonCount }, (_, m) => {
-        const angle = (m * (360 / moonCount)) * (Math.PI / 180);
-        const mx = Math.cos(angle) * 20;
-        const my = Math.sin(angle) * 14;
-        return `<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="2" fill="#e2e8f0" opacity="0.85" />`;
-      }).join('');
-
-      const shortLabel = lang.name === 'JavaScript' ? 'JS' : lang.name.slice(0, 3).toUpperCase();
-
-      return `
-        <path id="${orbitPathId}" d="${pathD}" fill="none" stroke="#ffffff" stroke-opacity="0.09" stroke-width="1" />
+    const cx = 440;
+    const cy = 270;
+    const orbitEllipses = [];
+    const orbitsAndPlanets = topLangs.map((lang, index) => {
+      const rx = 130 + index * 50;
+      const ry = 65 + index * 25;
+      const duration = (18 + index * 13.7).toFixed(1);
+      const begin = (-index * 18.1).toFixed(1);
+      const orbitId = `orbit-${index}`;
+      const planetRadius = Math.max(14.5, 20.5 - index * 1.5);
+      const moonCount = Math.min(lang.count, 2);
+      const moons = Array.from({ length: moonCount }, (_, moonIndex) => `
         <g>
-          <animateMotion dur="${duration}s" repeatCount="indefinite" begin="-${idx * 3.5}s">
-            <mpath href="#${orbitPathId}" />
-          </animateMotion>
-          ${moons}
-          <circle cx="0" cy="0" r="13" fill="${lang.color}" />
-          <text x="0" y="3.5" fill="#0b0d13" font-family="monospace" font-weight="bold" font-size="8" text-anchor="middle">${shortLabel}</text>
-          <text x="0" y="25" fill="#cbd5e1" font-family="monospace" font-size="10" text-anchor="middle">${lang.name} ${lang.pct}%</text>
+          <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="${4 + moonIndex * 2}s" repeatCount="indefinite"/>
+          <circle cx="${planetRadius + 9 + moonIndex * 7}" cy="0" r="2.6" fill="#d8dee9"/>
         </g>
-      `;
-    }).join('');
+      `).join('');
+      const label = `${escapeXml(lang.name)} ${lang.pct}%`;
 
-    // 7. Build shooting star comets for recent pushes
-    const comets = recentRepos.map((repoName, idx) => {
-      const startX = idx === 0 ? 110 : 510;
-      const startY = idx === 0 ? 170 : 155;
-      const endX = startX + 95;
-      const endY = startY + 24;
+      orbitEllipses.push(`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="#fff" stroke-opacity=".12" stroke-dasharray="3 6"/>`);
       return `
-        <g class="comet" style="animation-delay: ${idx * 3}s">
-          <line x1="${startX}" y1="${startY}" x2="${endX}" y2="${endY}" stroke="url(#cometGrad)" stroke-width="1.5" stroke-linecap="round" />
-          <circle cx="${endX}" cy="${endY}" r="2.2" fill="#ffffff" />
-          <text x="${endX + 8}" y="${endY + 3}" fill="#94a3b8" font-family="monospace" font-size="10">${repoName}</text>
+        <path id="${orbitId}" d="M${cx - rx},${cy} a${rx},${ry} 0 1,0 ${rx * 2},0 a${rx},${ry} 0 1,0 ${-rx * 2},0" fill="none"/>
+        <g>
+          <g>
+            <circle r="${planetRadius}" fill="${lang.color}"/>
+            <circle r="${planetRadius}" fill="url(#shade)"/>
+            <text y="4" text-anchor="middle" font-family="ui-monospace,monospace" font-size="${lang.label.length > 1 ? 10 : 14}" font-weight="700" fill="#fff">${escapeXml(lang.label)}</text>
+            ${moons}
+            <text y="${planetRadius + 17}" font-family="ui-monospace,monospace" font-size="11" fill="#e6edf3" text-anchor="middle">${label}</text>
+          </g>
+          <animateMotion dur="${duration}s" begin="${begin}s" repeatCount="indefinite">
+            <mpath href="#${orbitId}" xlink:href="#${orbitId}"/>
+          </animateMotion>
         </g>
       `;
     }).join('');
 
-    const bg = mode === 'dark' ? '#0b0d13' : '#ffffff';
-    const text = mode === 'dark' ? '#e2e8f0' : '#0f172a';
+    const comets = recentRepos.map((repoName, index) => `
+      <g class="comet" style="animation-delay:${index * 4}s">
+        <line x1="0" y1="0" x2="-90" y2="-24" stroke="#fff" stroke-opacity=".6" stroke-width="2"/>
+        <circle r="3.5" fill="#fff"/>
+        <text x="8" y="-6" font-family="ui-monospace,monospace" font-size="11" fill="#fff" opacity=".85">${escapeXml(repoName)}</text>
+        <animateMotion dur="12s" begin="${index * 4}s" repeatCount="indefinite" path="M-60,60 L1000,200"/>
+      </g>
+    `).join('');
+
+    const isDark = mode !== 'light';
+    const bg = isDark ? '#05070f' : '#f8fafc';
+    const text = isDark ? '#e6edf3' : '#0f172a';
+    const muted = isDark ? '#94a3b8' : '#475569';
+    const avatarMarkup = avatarImage
+      ? `<image href="${avatarImage}" x="${cx - 34}" y="${cy - 34}" width="68" height="68" clip-path="url(#face)"/>`
+      : `<text x="${cx}" y="${cy + 5}" text-anchor="middle" font-family="ui-monospace,monospace" font-size="24" font-weight="700" fill="#3f2a00">${escapeXml(safeUsername.slice(0, 1).toUpperCase())}</text>`;
 
     const svg = `
-      <svg width="800" height="450" viewBox="0 0 800 450" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <clipPath id="avatarClip">
-            <circle cx="${cx}" cy="${cy}" r="30" />
-          </clipPath>
-          <radialGradient id="sunGlow">
-            <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.85" />
-            <stop offset="55%" stop-color="#f59e0b" stop-opacity="0.25" />
-            <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
-          </radialGradient>
-          <linearGradient id="cometGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stop-color="#ffffff" stop-opacity="0" />
-            <stop offset="100%" stop-color="#ffffff" stop-opacity="0.95" />
-          </linearGradient>
-        </defs>
-
+      <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="880" height="520" viewBox="0 0 880 520" role="img" aria-label="${escapeXml(`${safeUsername}'s top languages as planets`)}">
         <style>
-          .star { animation: twinkle 3.5s ease-in-out infinite alternate; }
-          .comet { animation: drift 6s ease-in-out infinite alternate; }
-          @keyframes twinkle {
-            0% { opacity: 0.2; }
-            100% { opacity: 0.9; }
-          }
-          @keyframes drift {
-            0% { transform: translate(0px, 0px); opacity: 0.65; }
-            100% { transform: translate(18px, 4.5px); opacity: 1; }
-          }
+          .pulse{animation:pulse 4s ease-in-out infinite}
+          .comet{opacity:0;animation:comet-fade 12s linear infinite}
+          @keyframes pulse{50%{transform:scale(1.12)}}
+          @keyframes comet-fade{0%,100%{opacity:0}5%,60%{opacity:1}70%{opacity:0}}
+          @media (prefers-reduced-motion: reduce){*{animation:none!important}}
         </style>
-
-        <!-- Space Background -->
-        <rect width="800" height="450" rx="12" fill="${bg}" />
-        ${stars}
-
-        <!-- Header -->
-        <text x="24" y="32" fill="${text}" font-family="monospace" font-size="11" letter-spacing="1.5">
-          SOLAR SYSTEM   @${username.toUpperCase()}
-        </text>
-
-        <!-- Orbits & Animated Planets -->
-        ${orbitsAndPlanets}
-
-        <!-- Center Sun Glow & Avatar -->
-        <circle cx="${cx}" cy="${cy}" r="62" fill="url(#sunGlow)" />
-        <circle cx="${cx}" cy="${cy}" r="31.5" fill="none" stroke="#fbbf24" stroke-width="1.5" />
-        ${avatarBase64 ? `<image href="${avatarBase64}" x="${cx - 30}" y="${cy - 30}" width="60" height="60" clip-path="url(#avatarClip)" />` : ''}
-
-        <!-- Shooting Star Comets -->
-        ${comets}
-
-        <!-- Footer Legend -->
-        <text x="24" y="432" fill="#64748b" font-family="monospace" font-size="9">custom-solar-orbits</text>
-        <text x="776" y="432" fill="#94a3b8" font-family="monospace" font-size="9" text-anchor="end">
-          planets = languages  ·  moons = repos  ·  comets = recent pushes
-        </text>
+        <defs>
+          <clipPath id="space"><rect width="880" height="520" rx="16"/></clipPath>
+          <clipPath id="face"><circle cx="${cx}" cy="${cy}" r="34"/></clipPath>
+          <radialGradient id="sunglow"><stop offset="0" stop-color="#ffd36b" stop-opacity=".55"/><stop offset="1" stop-color="#ffd36b" stop-opacity="0"/></radialGradient>
+          <radialGradient id="shade" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient>
+        </defs>
+        <g clip-path="url(#space)">
+          <rect width="880" height="520" fill="${bg}"/>
+          ${stars}
+          <text x="28" y="39" fill="${text}" font-family="ui-monospace,monospace" font-size="12" letter-spacing="1.5">SOLAR SYSTEM <tspan fill="${muted}">@${escapeXml(safeUsername.toUpperCase())}</tspan></text>
+          ${orbitEllipses.join('')}
+          ${orbitsAndPlanets}
+          <circle cx="${cx}" cy="${cy}" r="90" fill="url(#sunglow)" class="pulse" style="transform-origin:${cx}px ${cy}px"/>
+          <circle cx="${cx}" cy="${cy}" r="38" fill="#ffd36b"/>
+          ${avatarMarkup}
+          ${comets}
+          <text x="28" y="493" fill="${muted}" font-family="ui-monospace,monospace" font-size="10">custom-solar-orbits</text>
+          <text x="852" y="493" fill="${muted}" font-family="ui-monospace,monospace" font-size="10" text-anchor="end">planets = languages  ·  moons = repos  ·  comets = recent pushes</text>
+        </g>
       </svg>
     `;
 
@@ -200,6 +207,8 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 's-maxage=1800, stale-while-revalidate');
     res.status(200).send(svg);
   } catch (err) {
-    res.status(500).send(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="80"><text x="10" y="30" fill="red">Error: ${err.message}</text></svg>`);
+    const message = escapeXml(err instanceof Error ? err.message : 'Unexpected error');
+    res.setHeader('Content-Type', 'image/svg+xml');
+    res.status(500).send(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="80"><text x="10" y="30" fill="red">Error: ${message}</text></svg>`);
   }
 }
