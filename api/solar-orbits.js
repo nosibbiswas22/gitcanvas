@@ -153,7 +153,7 @@ export default async function handler(req, res) {
     const orbitsAndPlanets = topLangs.map((lang, index) => {
       const rx = 130 + index * 50;
       const ry = 65 + index * 25;
-      const duration = (18 + index * 13.7).toFixed(1);
+      const duration = (22 + index * 16).toFixed(1);
       const begin = (-index * 18.1).toFixed(1);
       const orbitId = `orbit-${index}`;
       const planetRadius = Math.max(14.5, 20.5 - index * 1.5);
@@ -163,6 +163,21 @@ export default async function handler(req, res) {
           const beltRadius = planetRadius + 10;
           const beltRy = beltRadius * 0.55;
           const majorMoons = new Set([0, Math.floor(moonCount / 3), Math.floor((moonCount * 2) / 3)]);
+          const asteroidCount = Math.min(64, Math.max(18, moonCount * 2));
+          const asteroids = Array.from({ length: asteroidCount }, (_, asteroidIndex) => {
+            const seed = (asteroidIndex + 1) * 12.9898 + (index + 1) * 78.233;
+            const sample = offset => {
+              const value = Math.sin(seed + offset) * 43758.5453;
+              return value - Math.floor(value);
+            };
+            const angle = sample(0) * Math.PI * 2;
+            const radiusOffset = (sample(1) - 0.5) * 6;
+            const x = Math.cos(angle) * (beltRadius + radiusOffset);
+            const y = Math.sin(angle) * (beltRy + radiusOffset * 0.5);
+            const radius = 0.35 + sample(2) * 0.75;
+            const opacity = 0.25 + sample(3) * 0.35;
+            return `<circle class="asteroid" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${radius.toFixed(2)}" fill="${lang.color}" opacity="${opacity.toFixed(2)}"/>`;
+          }).join('');
           const beltMoons = Array.from({ length: moonCount }, (_, moonIndex) => {
             const angle = moonIndex * 2.399963229728653;
             const radiusOffset = (moonIndex % 5) - 2;
@@ -172,9 +187,11 @@ export default async function handler(req, res) {
             return `<circle class="moon" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${radius}" fill="#d8dee9" opacity="${majorMoons.has(moonIndex) ? '.95' : '.65'}"/>`;
           }).join('');
           return `
-            <ellipse class="asteroid-belt" rx="${beltRadius}" ry="${beltRy}" fill="none" stroke="${lang.color}" stroke-opacity=".28" stroke-width="1" stroke-dasharray="2 4"/>
+            <ellipse class="asteroid-belt-inner" rx="${beltRadius - 3}" ry="${beltRy - 1.5}" fill="none" stroke="${lang.color}" stroke-opacity=".12" stroke-width="1"/>
+            <ellipse class="asteroid-belt-outer" rx="${beltRadius + 3}" ry="${beltRy + 1.5}" fill="none" stroke="${lang.color}" stroke-opacity=".22" stroke-width="1" stroke-dasharray="2 4"/>
             <g>
-              <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="${28 + index * 3}s" repeatCount="indefinite"/>
+              <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="${38 + index * 4}s" repeatCount="indefinite"/>
+              ${asteroids}
               ${beltMoons}
             </g>
           `;
