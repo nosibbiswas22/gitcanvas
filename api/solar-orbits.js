@@ -23,6 +23,23 @@ function getAvatarUrl(requestedAvatar, profileAvatar) {
   return '';
 }
 
+function getLanguageLogo(name, label) {
+  const logos = {
+    JavaScript: '<rect x="-12" y="-12" width="24" height="24" rx="3" fill="#f1e05a"/><text x="8" y="8" text-anchor="end" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#18181b">JS</text>',
+    TypeScript: '<rect x="-12" y="-12" width="24" height="24" rx="3" fill="#3178c6"/><text x="8" y="8" text-anchor="end" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#fff">TS</text>',
+    Python: '<path d="M0-12c-8 0-8 4-8 8v4h12v2h-16v5c0 4 4 5 8 5h8c4 0 5-3 5-7V-4c0-5-3-8-9-8" fill="#3572a5"/><circle cx="-4" cy="-7" r="1.2" fill="#fff"/><path d="M0 12c8 0 8-4 8-8V0H-4v-2h16v-5c0-4-4-5-8-5h-8c-4 0-5 3-5 7v9c0 5 3 8 9 8" fill="#ffd43b"/><circle cx="4" cy="7" r="1.2" fill="#fff"/>',
+    Java: '<path d="M-5-10c5 3-5 4 1 7M1-12c5 4-5 5 1 8M-10 0h19l-2 8H-7zM-12 11c6 3 18 3 24 0" fill="none" stroke="#f89820" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+    HTML: '<path d="M-11-12h22l-2 21-9 4-9-4z" fill="#e34c26"/><text y="7" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="700" fill="#fff">5</text>',
+    CSS: '<path d="M-11-12h22l-2 21-9 4-9-4z" fill="#563d7c"/><text y="7" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="700" fill="#fff">3</text>',
+    SCSS: '<path d="M-11-12h22l-2 21-9 4-9-4z" fill="#c6538c"/><text y="7" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#fff">S</text>',
+    'C++': '<text y="6" text-anchor="middle" font-family="Arial,sans-serif" font-size="21" font-weight="700" fill="#fff">C<tspan font-size="10">++</tspan></text>',
+    C: '<circle r="11" fill="none" stroke="#fff" stroke-width="3"/><text y="7" text-anchor="middle" font-family="Arial,sans-serif" font-size="18" font-weight="700" fill="#fff">C</text>',
+    Go: '<text y="7" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#fff">Go</text>',
+    Rust: '<path d="M0-12 11-6 11 6 0 12-11 6-11-6z" fill="#fff"/><text y="5" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="700" fill="#8b4513">R</text>'
+  };
+  return logos[name] || `<text y="5" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#fff">${escapeXml(label)}</text>`;
+}
+
 export default async function handler(req, res) {
   const { username = 'nosibbiswas22', mode = 'dark', avatar } = req.query;
   const safeUsername = String(username).replace(/[^a-zA-Z0-9-]/g, '').slice(0, 39) || 'nosibbiswas22';
@@ -105,16 +122,25 @@ export default async function handler(req, res) {
         if (event.type === 'PushEvent' && event.repo?.name) {
           const shortName = event.repo.name.split('/')[1] || event.repo.name;
           if (!recentRepos.includes(shortName)) recentRepos.push(shortName);
-          if (recentRepos.length === 2) break;
+          if (recentRepos.length === 6) break;
         }
       }
     }
 
-    const stars = Array.from({ length: 110 }, (_, index) => {
-      const x = (index * 173) % 880;
-      const y = (index * 97) % 520;
-      const radius = [0.4, 0.6, 0.8, 1, 1.2][index % 5];
-      const opacity = 0.23 + ((index * 13) % 57) / 100;
+    let randomSeed = Array.from(safeUsername).reduce((seed, character) => (
+      Math.imul(seed ^ character.charCodeAt(0), 16777619) >>> 0
+    ), 2166136261) || 1;
+    const random = () => {
+      randomSeed ^= randomSeed << 13;
+      randomSeed ^= randomSeed >>> 17;
+      randomSeed ^= randomSeed << 5;
+      return (randomSeed >>> 0) / 4294967296;
+    };
+    const stars = Array.from({ length: 140 }, () => {
+      const x = random() * 880;
+      const y = random() * 520;
+      const radius = 0.35 + random() * 1.05;
+      const opacity = 0.25 + random() * 0.5;
       return `<circle cx="${x}" cy="${y}" r="${radius}" fill="#fff" opacity="${opacity.toFixed(2)}"/>`;
     }).join('');
 
@@ -144,7 +170,7 @@ export default async function handler(req, res) {
           <g>
             <circle r="${planetRadius}" fill="${lang.color}"/>
             <circle r="${planetRadius}" fill="url(#shade)"/>
-            <text y="4" text-anchor="middle" font-family="ui-monospace,monospace" font-size="${lang.label.length > 1 ? 10 : 14}" font-weight="700" fill="#fff">${escapeXml(lang.label)}</text>
+            <g aria-label="${escapeXml(lang.name)} logo">${getLanguageLogo(lang.name, lang.label)}</g>
             ${moons}
             <text y="${planetRadius + 17}" font-family="ui-monospace,monospace" font-size="11" fill="#e6edf3" text-anchor="middle">${label}</text>
           </g>
@@ -155,14 +181,20 @@ export default async function handler(req, res) {
       `;
     }).join('');
 
-    const comets = recentRepos.map((repoName, index) => `
-      <g class="comet" style="animation-delay:${index * 4}s">
+    const comets = recentRepos.map((repoName, index) => {
+      const launchY = 70 + ((index * 79 + 37) % 360);
+      const arrivalY = 70 + ((index * 113 + 91) % 360);
+      const duration = 13 + index * 1.7;
+      const delay = index * 2.4;
+      return `
+      <g class="comet" style="animation-delay:${delay}s;animation-duration:${duration}s">
         <line x1="0" y1="0" x2="-90" y2="-24" stroke="#fff" stroke-opacity=".6" stroke-width="2"/>
         <circle r="3.5" fill="#fff"/>
         <text x="8" y="-6" font-family="ui-monospace,monospace" font-size="11" fill="#fff" opacity=".85">${escapeXml(repoName)}</text>
-        <animateMotion dur="12s" begin="${index * 4}s" repeatCount="indefinite" path="M-60,60 L1000,200"/>
+        <animateMotion dur="${duration}s" begin="${delay}s" repeatCount="indefinite" path="M-60,${launchY} L1000,${arrivalY}"/>
       </g>
-    `).join('');
+    `;
+    }).join('');
 
     const isDark = mode !== 'light';
     const bg = isDark ? '#05070f' : '#f8fafc';
@@ -190,15 +222,16 @@ export default async function handler(req, res) {
         <g clip-path="url(#space)">
           <rect width="880" height="520" fill="${bg}"/>
           ${stars}
-          <text x="28" y="39" fill="${text}" font-family="ui-monospace,monospace" font-size="12" letter-spacing="1.5">SOLAR SYSTEM <tspan fill="${muted}">@${escapeXml(safeUsername.toUpperCase())}</tspan></text>
+          <text x="28" y="39" fill="${text}" font-family="ui-monospace,monospace" font-size="12" letter-spacing="1.5">LANGUAGE ORBITAL SURVEY <tspan fill="${muted}">@${escapeXml(safeUsername.toUpperCase())}</tspan></text>
+          <text x="852" y="39" fill="${muted}" font-family="ui-monospace,monospace" font-size="10" text-anchor="end">CATALOGUED REPOSITORIES: ${totalCount}</text>
           ${orbitEllipses.join('')}
           ${orbitsAndPlanets}
           <circle cx="${cx}" cy="${cy}" r="90" fill="url(#sunglow)" class="pulse" style="transform-origin:${cx}px ${cy}px"/>
           <circle cx="${cx}" cy="${cy}" r="38" fill="#ffd36b"/>
           ${avatarMarkup}
           ${comets}
-          <text x="28" y="493" fill="${muted}" font-family="ui-monospace,monospace" font-size="10">custom-solar-orbits</text>
-          <text x="852" y="493" fill="${muted}" font-family="ui-monospace,monospace" font-size="10" text-anchor="end">planets = languages  ·  moons = repos  ·  comets = recent pushes</text>
+          <text x="28" y="493" fill="${muted}" font-family="ui-monospace,monospace" font-size="10">DATA: PUBLIC GITHUB REPOSITORIES + PUSH EVENTS</text>
+          <text x="852" y="493" fill="${muted}" font-family="ui-monospace,monospace" font-size="10" text-anchor="end">PLANETS: LANGUAGES  ·  MOONS: REPOSITORIES  ·  COMETS: RECENT PUSHES</text>
         </g>
       </svg>
     `;
