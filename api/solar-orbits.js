@@ -170,7 +170,9 @@ export default async function handler(req, res) {
       const twinkleDuration = 5 + random() * 9;
       const twinkleDelay = random() * twinkleDuration;
       const baseOpacity = opacity.toFixed(2);
-      return `<circle class="star" cx="${x}" cy="${y}" r="${radius}" fill="#fff" opacity="${baseOpacity}"><animate attributeName="opacity" values="${baseOpacity};1;${baseOpacity};${baseOpacity}" keyTimes="0;0.015;0.04;1" dur="${twinkleDuration.toFixed(1)}s" begin="${twinkleDelay.toFixed(1)}s" repeatCount="indefinite"/></circle>`;
+      const flareRadius = radius * 6 + 2;
+      const animationTiming = `keyTimes="0;0.015;0.04;1" dur="${twinkleDuration.toFixed(1)}s" begin="${twinkleDelay.toFixed(1)}s" repeatCount="indefinite"`;
+      return `<circle class="star-flare" cx="${x}" cy="${y}" r="${flareRadius.toFixed(2)}" fill="url(#star-glow)" opacity="0"><animate attributeName="opacity" values="0;1;0;0" ${animationTiming}/></circle><circle class="star" cx="${x}" cy="${y}" r="${radius}" fill="#fff" opacity="${baseOpacity}"><animate attributeName="opacity" values="${baseOpacity};1;${baseOpacity};${baseOpacity}" ${animationTiming}/><animate attributeName="r" values="${radius};${(radius * 2.4).toFixed(2)};${radius};${radius}" ${animationTiming}/></circle>`;
     }).join('');
 
     const cx = 440;
@@ -256,8 +258,8 @@ export default async function handler(req, res) {
 
     const comets = recentCommits.slice(0, cometCount).map((commit, index) => {
       const fromRight = Math.random() < 0.5;
-      const startX = fromRight ? 940 : -60;
-      const endX = fromRight ? -60 : 940;
+      const startX = fromRight ? 810 : 70;
+      const endX = fromRight ? 70 : 810;
       const startY = 55 + Math.random() * 45;
       const endY = 420 + Math.random() * 45;
       const duration = 18 + Math.random() * 4;
@@ -272,17 +274,22 @@ export default async function handler(req, res) {
       const tailY = -tailLength * 0.24;
       const tailGradient = fromRight ? 'url(#comet-tail-right)' : 'url(#comet-tail-left)';
       const tail = `M0,${(-tailWidth).toFixed(1)} Q${(tailX * 0.45).toFixed(1)},${(tailY - tailWidth * 0.4).toFixed(1)} ${tailX.toFixed(1)},${tailY.toFixed(1)} Q${(tailX * 0.45).toFixed(1)},${(tailY + tailWidth * 0.4).toFixed(1)} 0,${tailWidth.toFixed(1)} Z`;
-      const message = commit.message.length > 54 ? `${commit.message.slice(0, 51)}...` : commit.message;
+      const message = commit.message.length > 24 ? `${commit.message.slice(0, 21)}...` : commit.message;
       const commitLabel = `${commit.repoName}${commit.sha ? ` · ${commit.sha}` : ''}`;
+      const textX = fromRight ? tailLength * 0.6 + 10 : -tailLength * 0.6 - 10;
+      const textAnchor = fromRight ? 'start' : 'end';
       return `
-      <g class="comet" style="animation-delay:${delay.toFixed(2)}s;animation-duration:${duration.toFixed(2)}s">
-        <path class="comet-tail" d="${tail}" fill="${tailGradient}"/>
-        <line x1="0" y1="0" x2="${tailX.toFixed(1)}" y2="${tailY.toFixed(1)}" stroke="#fff" stroke-opacity=".4" stroke-width="${(tailWidth * 0.25).toFixed(2)}" stroke-linecap="round"/>
-        <circle r="${glowRadius.toFixed(2)}" fill="url(#comet-glow)" opacity=".8"/>
-        <circle r="${headRadius.toFixed(2)}" fill="#fff" stroke="#bae6fd" stroke-width="1"/>
-        <text x="10" y="-4" font-family="ui-monospace,monospace" font-size="9" fill="#fff" opacity=".95">${escapeXml(message)}</text>
-        <text x="10" y="9" font-family="ui-monospace,monospace" font-size="8" fill="${muted}">${escapeXml(commitLabel)}</text>
-        <animateMotion dur="${duration.toFixed(2)}s" begin="${delay.toFixed(2)}s" repeatCount="indefinite" path="M${startX},${startY.toFixed(1)} L${endX},${endY.toFixed(1)}"/>
+      <g class="comet" transform="translate(${startX},${startY.toFixed(1)})">
+        <g>
+          <animateMotion dur="${duration.toFixed(2)}s" begin="${delay.toFixed(2)}s" repeatCount="indefinite" path="M0,0 L${endX - startX},${(endY - startY).toFixed(1)}"/>
+          <animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.03;0.65;0.9;1" dur="${duration.toFixed(2)}s" begin="${delay.toFixed(2)}s" repeatCount="indefinite"/>
+          <path class="comet-tail" d="${tail}" fill="${tailGradient}"/>
+          <line x1="0" y1="0" x2="${tailX.toFixed(1)}" y2="${tailY.toFixed(1)}" stroke="#fff" stroke-opacity=".4" stroke-width="${(tailWidth * 0.25).toFixed(2)}" stroke-linecap="round"/>
+          <circle r="${glowRadius.toFixed(2)}" fill="url(#comet-glow)" opacity=".8"/>
+          <circle r="${headRadius.toFixed(2)}" fill="#fff" stroke="#bae6fd" stroke-width="1"/>
+          <text x="${textX.toFixed(1)}" y="-4" text-anchor="${textAnchor}" font-family="ui-monospace,monospace" font-size="8" fill="#fff" opacity=".95">${escapeXml(message)}</text>
+          <text x="${textX.toFixed(1)}" y="9" text-anchor="${textAnchor}" font-family="ui-monospace,monospace" font-size="7" fill="${muted}">${escapeXml(commitLabel)}</text>
+        </g>
       </g>
     `;
     }).join('');
@@ -297,15 +304,14 @@ export default async function handler(req, res) {
       <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="880" height="520" viewBox="0 0 880 520" role="img" aria-label="${escapeXml(`${safeUsername}'s top languages as planets`)}">
         <style>
           .pulse{animation:pulse 4s ease-in-out infinite}
-          .comet{opacity:0;animation:comet-fade 12s linear infinite}
           @keyframes pulse{50%{transform:scale(1.12)}}
-          @keyframes comet-fade{0%,100%{opacity:0}5%,60%{opacity:1}70%{opacity:0}}
           @media (prefers-reduced-motion: reduce){*{animation:none!important}}
         </style>
         <defs>
           <clipPath id="space"><rect width="880" height="520" rx="16"/></clipPath>
           <clipPath id="face"><circle cx="${cx}" cy="${cy}" r="34"/></clipPath>
           <radialGradient id="sunglow"><stop offset="0" stop-color="#ffd36b" stop-opacity=".55"/><stop offset="1" stop-color="#ffd36b" stop-opacity="0"/></radialGradient>
+          <radialGradient id="star-glow"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".35" stop-color="#dbeafe" stop-opacity=".48"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
           <radialGradient id="comet-glow"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
           <linearGradient id="comet-tail-left" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a78bfa" stop-opacity="0"/><stop offset=".55" stop-color="#c4b5fd" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></linearGradient>
           <linearGradient id="comet-tail-right" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".45" stop-color="#c4b5fd" stop-opacity=".3"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0"/></linearGradient>
@@ -314,7 +320,7 @@ export default async function handler(req, res) {
         <g clip-path="url(#space)">
           <rect width="880" height="520" fill="${bg}"/>
           ${stars}
-          <text x="28" y="39" fill="${text}" font-family="ui-monospace,monospace" font-size="12" letter-spacing="1.5">LANGUAGE ORBITAL SURVEY <tspan fill="${muted}">@${escapeXml(safeUsername.toUpperCase())}</tspan></text>
+          <text x="28" y="39" fill="${text}" font-family="ui-monospace,monospace" font-size="12" letter-spacing="1.5">LANGUAGE_ORBITAL_SYSTEM <tspan fill="${muted}">@${escapeXml(safeUsername.toUpperCase())}</tspan></text>
           <text x="852" y="39" fill="${muted}" font-family="ui-monospace,monospace" font-size="10" text-anchor="end">CATALOGUED REPOSITORIES: ${totalCount}</text>
           ${orbitEllipses.join('')}
           ${orbitsAndPlanets}
@@ -323,7 +329,7 @@ export default async function handler(req, res) {
           ${avatarMarkup}
           ${comets}
           <text x="28" y="493" fill="${muted}" font-family="ui-monospace,monospace" font-size="10">nosib.dev</text>
-          <text x="852" y="493" fill="${muted}" font-family="ui-monospace,monospace" font-size="10" text-anchor="end">MOONS + COMET SIZE: REPOSITORY SIZE  ·  COMET LABELS: RECENT COMMITS</text>
+          <text x="852" y="493" fill="${muted}" font-family="ui-monospace,monospace" font-size="10" text-anchor="end">planets = languages · moons = repos · comets = recent pushes</text>
         </g>
       </svg>
     `;
