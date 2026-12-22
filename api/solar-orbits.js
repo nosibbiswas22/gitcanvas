@@ -83,6 +83,7 @@ export default async function handler(req, res) {
       eventsRes.ok ? eventsRes.json() : Promise.resolve([])
     ]);
     const safeAvatarUrl = getAvatarUrl(avatar, userData.avatar_url);
+    const publicRepos = Array.isArray(repos) ? repos.filter(repo => !repo.private) : [];
 
     let avatarImage = '';
     if (safeAvatarUrl) {
@@ -97,8 +98,8 @@ export default async function handler(req, res) {
     const repositoriesByLanguage = {};
     const repositorySizes = new Map();
     let totalCount = 0;
-    if (Array.isArray(repos)) {
-      repos.forEach(repo => {
+    if (publicRepos.length) {
+      publicRepos.forEach(repo => {
         const repoName = String(repo.name || '');
         const repoSize = Number.isFinite(repo.size) ? Math.max(0, repo.size) : 0;
         if (repoName) repositorySizes.set(repoName.toLowerCase(), repoSize);
@@ -150,8 +151,8 @@ export default async function handler(req, res) {
         if (recentCommits.length === 30) break;
       }
     }
-    if (recentCommits.length < 3 && Array.isArray(repos)) {
-      const recentRepos = repos
+    if (recentCommits.length < 3 && publicRepos.length) {
+      const recentRepos = publicRepos
         .filter(repo => !repo.fork && repo.name && repo.pushed_at)
         .sort((a, b) => Date.parse(b.pushed_at) - Date.parse(a.pushed_at))
         .slice(0, 3);
