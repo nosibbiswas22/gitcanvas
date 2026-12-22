@@ -206,9 +206,9 @@ export default async function handler(req, res) {
       }
       const twinkleDuration = 16 + random() * 12;
       const twinkleDelay = random() * twinkleDuration;
-      const flareRadius = radius * 6 + 2;
+      const flareRadius = radius * 8 + 3;
       const animationTiming = `keyTimes="0;0.015;0.04;1" dur="${twinkleDuration.toFixed(1)}s" begin="${twinkleDelay.toFixed(1)}s" repeatCount="indefinite"`;
-      return `<circle class="star-flare" cx="${x}" cy="${y}" r="${flareRadius.toFixed(2)}" fill="url(#star-glow)" opacity="0"><animate attributeName="opacity" values="0;1;0;0" ${animationTiming}/></circle><circle class="star" cx="${x}" cy="${y}" r="${radius}" fill="#fff" opacity="${baseOpacity}"><animate attributeName="opacity" values="${baseOpacity};1;${baseOpacity};${baseOpacity}" ${animationTiming}/><animate attributeName="r" values="${radius};${(radius * 2.4).toFixed(2)};${radius};${radius}" ${animationTiming}/></circle>`;
+      return `<circle class="star-flare" cx="${x}" cy="${y}" r="${flareRadius.toFixed(2)}" fill="url(#star-glow)" opacity="0"><animate attributeName="opacity" values="0;1;0;0" ${animationTiming}/></circle><circle class="star" cx="${x}" cy="${y}" r="${radius}" fill="#fff" opacity="${baseOpacity}"><animate attributeName="opacity" values="${baseOpacity};1;${baseOpacity};${baseOpacity}" ${animationTiming}/><animate attributeName="r" values="${radius};${(radius * 2.8).toFixed(2)};${radius};${radius}" ${animationTiming}/></circle>`;
     }).join('');
 
     const cx = 440;
@@ -299,7 +299,7 @@ export default async function handler(req, res) {
       const startY = 55 + Math.random() * 45;
       const endY = 420 + Math.random() * 45;
       const duration = 18 + Math.random() * 4;
-      const delay = index * 12 + Math.random() * 2;
+      const delay = index * 15 + Math.random() * 2;
       const repoSize = repositorySizes.get(commit.repoName.toLowerCase());
       const sizeRatio = getSizeRatio(repoSize);
       const headRadius = 2.4 + sizeRatio * 2.4;
@@ -316,7 +316,7 @@ export default async function handler(req, res) {
       const textAnchor = fromRight ? 'start' : 'end';
       return `
       <g class="comet" transform="translate(${startX},${startY.toFixed(1)})">
-        <g>
+        <g opacity="0">
           <animateMotion dur="${duration.toFixed(2)}s" begin="${delay.toFixed(2)}s" repeatCount="indefinite" path="M0,0 L${endX - startX},${(endY - startY).toFixed(1)}"/>
           <animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.03;0.65;0.9;1" dur="${duration.toFixed(2)}s" begin="${delay.toFixed(2)}s" repeatCount="indefinite"/>
           <path class="comet-tail" d="${tail}" fill="${tailGradient}"/>
@@ -347,7 +347,7 @@ export default async function handler(req, res) {
           <clipPath id="space"><rect width="880" height="520" rx="16"/></clipPath>
           <clipPath id="face"><circle cx="${cx}" cy="${cy}" r="34"/></clipPath>
           <radialGradient id="sunglow"><stop offset="0" stop-color="#ffd36b" stop-opacity=".55"/><stop offset="1" stop-color="#ffd36b" stop-opacity="0"/></radialGradient>
-          <radialGradient id="star-glow"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".35" stop-color="#dbeafe" stop-opacity=".48"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+          <radialGradient id="star-glow"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset=".35" stop-color="#dbeafe" stop-opacity=".65"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
           <radialGradient id="comet-glow"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
           <linearGradient id="comet-tail-left" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a78bfa" stop-opacity="0"/><stop offset=".55" stop-color="#c4b5fd" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></linearGradient>
           <linearGradient id="comet-tail-right" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".45" stop-color="#c4b5fd" stop-opacity=".3"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0"/></linearGradient>
