@@ -73,14 +73,14 @@ export default async function handler(req, res) {
       fetch(`https://api.github.com/users/${encodeURIComponent(safeUsername)}/events/public?per_page=30`, { headers })
     ]);
 
-    if (!userRes.ok || !reposRes.ok || !eventsRes.ok) {
-      throw new Error(`GitHub API request failed (${userRes.status}/${reposRes.status}/${eventsRes.status})`);
+    if (!userRes.ok || !reposRes.ok) {
+      throw new Error(`GitHub API request failed (${userRes.status}/${reposRes.status})`);
     }
 
     const [userData, repos, events] = await Promise.all([
       userRes.json(),
       reposRes.json(),
-      eventsRes.json()
+      eventsRes.ok ? eventsRes.json() : Promise.resolve([])
     ]);
     const safeAvatarUrl = getAvatarUrl(avatar, userData.avatar_url);
 
@@ -132,6 +132,7 @@ export default async function handler(req, res) {
 
     const recentCommits = [];
     const seenCommits = new Set();
+    const commitFetchErrors = eventsRes.ok ? [] : [eventsRes.status];
     if (Array.isArray(events)) {
       for (const event of events) {
         if (event.type !== 'PushEvent' || !event.repo?.name || !Array.isArray(event.payload?.commits)) continue;
@@ -149,6 +150,38 @@ export default async function handler(req, res) {
         if (recentCommits.length === 30) break;
       }
     }
+    if (recentCommits.length < 3 && Array.isArray(repos)) {
+      const recentRepos = repos
+        .filter(repo => !repo.fork && repo.name && repo.pushed_at)
+        .sort((a, b) => Date.parse(b.pushed_at) - Date.parse(a.pushed_at))
+        .slice(0, 3);
+      const commitResults = await Promise.all(recentRepos.map(async repo => {
+        const response = await fetch(
+          `https://api.github.com/repos/${encodeURIComponent(safeUsername)}/${encodeURIComponent(repo.name)}/commits?author=${encodeURIComponent(safeUsername)}&per_page=1`,
+          { headers }
+        );
+        if (!response.ok) return { status: response.status, repoName: repo.name, commits: [] };
+        const commits = await response.json();
+        return { status: 0, repoName: repo.name, commits: Array.isArray(commits) ? commits : [] };
+      }));
+      commitResults.forEach(result => {
+        if (result.status) commitFetchErrors.push(result.status);
+        for (const commit of result.commits) {
+          const message = String(commit.commit?.message || '').split(/\r?\n/, 1)[0].trim();
+          if (!message) continue;
+          const sha = String(commit.sha || '');
+          const identity = sha || `${result.repoName}:${message}`;
+          if (seenCommits.has(identity)) continue;
+          seenCommits.add(identity);
+          recentCommits.push({ repoName: result.repoName, message, sha: sha.slice(0, 7) });
+        }
+      });
+    }
+    const commitStatus = recentCommits.length
+      ? ''
+      : commitFetchErrors.length
+        ? `RECENT COMMITS UNAVAILABLE (GITHUB API ${Array.from(new Set(commitFetchErrors)).join(', ')})`
+        : 'NO RECENT COMMITS FOUND';
     const minComets = Math.min(3, recentCommits.length);
     const maxComets = Math.min(8, recentCommits.length);
     const cometCount = minComets + Math.floor(Math.random() * (maxComets - minComets + 1));
@@ -162,14 +195,17 @@ export default async function handler(req, res) {
       randomSeed ^= randomSeed << 5;
       return (randomSeed >>> 0) / 4294967296;
     };
-    const stars = Array.from({ length: 140 }, () => {
+    const stars = Array.from({ length: 140 }, (_, index) => {
       const x = random() * 880;
       const y = random() * 520;
       const radius = 0.35 + random() * 1.05;
       const opacity = 0.25 + random() * 0.5;
-      const twinkleDuration = 5 + random() * 9;
-      const twinkleDelay = random() * twinkleDuration;
       const baseOpacity = opacity.toFixed(2);
+      if (index % 22 !== 0) {
+        return `<circle class="star" cx="${x}" cy="${y}" r="${radius}" fill="#fff" opacity="${baseOpacity}"/>`;
+      }
+      const twinkleDuration = 16 + random() * 12;
+      const twinkleDelay = random() * twinkleDuration;
       const flareRadius = radius * 6 + 2;
       const animationTiming = `keyTimes="0;0.015;0.04;1" dur="${twinkleDuration.toFixed(1)}s" begin="${twinkleDelay.toFixed(1)}s" repeatCount="indefinite"`;
       return `<circle class="star-flare" cx="${x}" cy="${y}" r="${flareRadius.toFixed(2)}" fill="url(#star-glow)" opacity="0"><animate attributeName="opacity" values="0;1;0;0" ${animationTiming}/></circle><circle class="star" cx="${x}" cy="${y}" r="${radius}" fill="#fff" opacity="${baseOpacity}"><animate attributeName="opacity" values="${baseOpacity};1;${baseOpacity};${baseOpacity}" ${animationTiming}/><animate attributeName="r" values="${radius};${(radius * 2.4).toFixed(2)};${radius};${radius}" ${animationTiming}/></circle>`;
@@ -329,7 +365,8 @@ export default async function handler(req, res) {
           ${avatarMarkup}
           ${comets}
           <text x="28" y="493" fill="${muted}" font-family="ui-monospace,monospace" font-size="10">nosib.dev</text>
-          <text x="852" y="493" fill="${muted}" font-family="ui-monospace,monospace" font-size="10" text-anchor="end">planets = languages · moons = repos · comets = recent pushes</text>
+          <text x="852" y="493" fill="${muted}" font-family="ui-monospace,monospace" font-size="10" text-anchor="end">planets = languages · moons = repos · comets = recent commits</text>
+          ${commitStatus ? `<text x="28" y="475" fill="${muted}" font-family="ui-monospace,monospace" font-size="9">${escapeXml(commitStatus)}</text>` : ''}
         </g>
       </svg>
     `;
