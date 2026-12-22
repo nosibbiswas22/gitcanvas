@@ -1,6 +1,6 @@
 # API reference
 
-All endpoints return an SVG image. Replace `https://YOUR-DEPLOYMENT.vercel.app` with the base URL of your deployment. The default username is `nosibbiswas22`.
+All endpoints return an SVG image. The hosted deployment is at `https://gitcanvasbd.vercel.app`; replace it with your own host if self-hosting. The default username is `nosibbiswas22`.
 
 ## Shared behavior
 
@@ -26,7 +26,7 @@ Displays up to five languages as orbiting planets. Public, non-fork repositories
 Example:
 
 ```text
-https://YOUR-DEPLOYMENT.vercel.app/api/solar-orbits?username=YOUR-USERNAME&mode=dark
+https://gitcanvasbd.vercel.app/api/solar-orbits?username=YOUR-USERNAME&mode=dark
 ```
 
 ## `GET /api/map-graph`
@@ -42,7 +42,7 @@ Displays up to 18 public, non-fork repositories, ordered by star count. Connecti
 Example:
 
 ```text
-https://YOUR-DEPLOYMENT.vercel.app/api/map-graph?username=YOUR-USERNAME&mode=light
+https://gitcanvasbd.vercel.app/api/map-graph?username=YOUR-USERNAME&mode=light
 ```
 
 ## `GET /api/metro-map`
@@ -57,13 +57,13 @@ Groups public, non-fork repositories into up to five language routes. Each route
 Example:
 
 ```text
-https://YOUR-DEPLOYMENT.vercel.app/api/metro-map?username=YOUR-USERNAME&mode=dark
+https://gitcanvasbd.vercel.app/api/metro-map?username=YOUR-USERNAME&mode=dark
 ```
 
 ## Use in Markdown
 
 ```markdown
-![Language planets](https://YOUR-DEPLOYMENT.vercel.app/api/solar-orbits?username=YOUR-USERNAME&mode=dark)
+![Language planets](https://gitcanvasbd.vercel.app/api/solar-orbits?username=YOUR-USERNAME&mode=dark)
 ```
 
 For local endpoint development, see the [deployment guide](DEPLOYMENT.md).

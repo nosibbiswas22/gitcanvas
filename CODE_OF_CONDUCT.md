@@ -1,6 +1,6 @@
 # Code of Conduct
 
-GitHub Solar Orbits is intended to be a welcoming and respectful project for everyone, regardless of experience, identity, background, or viewpoint.
+GitCanvas is intended to be a welcoming and respectful project for everyone, regardless of experience, identity, background, or viewpoint.
 
 ## Expected behavior
 

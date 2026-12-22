@@ -1,6 +1,6 @@
 # Deployment
 
-GitHub Solar Orbits uses Vercel-style Node.js API functions in the `api/` directory.
+GitCanvas uses Vercel-style Node.js API functions in the `api/` directory.
 
 ## Deploy to Vercel
 
@@ -11,7 +11,7 @@ GitHub Solar Orbits uses Vercel-style Node.js API functions in the `api/` direct
 5. Open an endpoint on your deployment, for example:
 
    ```text
-   https://YOUR-DEPLOYMENT.vercel.app/api/solar-orbits?username=YOUR-USERNAME&mode=dark
+   https://gitcanvasbd.vercel.app/api/solar-orbits?username=YOUR-USERNAME&mode=dark
    ```
 
 You can use the deployed URL as an image in a GitHub profile README. See the [API reference](API.md).

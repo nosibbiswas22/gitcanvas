@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for considering a contribution to GitHub Solar Orbits. Issues, documentation improvements, and focused code changes are welcome.
+Thank you for considering a contribution to GitCanvas. Issues, documentation improvements, and focused code changes are welcome.
 
 ## Before you start
 

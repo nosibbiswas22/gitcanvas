@@ -2,7 +2,7 @@
 
 **Last updated: 2026-12-22**
 
-This notice describes the data handling implemented by GitHub Solar Orbits. If you deploy your own copy, you are responsible for configuring that deployment and providing any notices required for your use case.
+This notice describes the data handling implemented by GitCanvas. If you deploy your own copy, you are responsible for configuring that deployment and providing any notices required for your use case.
 
 ## Data used by the endpoints
 

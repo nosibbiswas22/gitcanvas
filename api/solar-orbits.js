@@ -62,7 +62,7 @@ export default async function handler(req, res) {
   const { username = 'nosibbiswas22', mode = 'dark', avatar } = req.query;
   const safeUsername = String(username).replace(/[^a-zA-Z0-9-]/g, '').slice(0, 39) || 'nosibbiswas22';
   const headers = {
-    'User-Agent': 'solar-orbits-svg',
+    'User-Agent': 'gitcanvas-svg',
     ...(process.env.GITHUB_TOKEN ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {})
   };
 
@@ -87,7 +87,7 @@ export default async function handler(req, res) {
 
     let avatarImage = '';
     if (safeAvatarUrl) {
-      const avatarRes = await fetch(safeAvatarUrl, { headers: { 'User-Agent': 'solar-orbits-svg' } });
+      const avatarRes = await fetch(safeAvatarUrl, { headers: { 'User-Agent': 'gitcanvas-svg' } });
       if (!avatarRes.ok) throw new Error(`GitHub avatar request failed (${avatarRes.status})`);
       const avatarBuffer = await avatarRes.arrayBuffer();
       const contentType = avatarRes.headers.get('content-type') || 'image/jpeg';
@@ -365,7 +365,7 @@ export default async function handler(req, res) {
           <circle cx="${cx}" cy="${cy}" r="38" fill="#ffd36b"/>
           ${avatarMarkup}
           ${comets}
-          <text x="28" y="493" fill="${muted}" font-family="ui-monospace,monospace" font-size="10">nosib.dev</text>
+          <text x="28" y="493" fill="${muted}" font-family="ui-monospace,monospace" font-size="10">gitcanvasbd.vercel.app</text>
           <text x="852" y="493" fill="${muted}" font-family="ui-monospace,monospace" font-size="10" text-anchor="end">planets = languages · moons = repos · comets = recent commits</text>
           ${commitStatus ? `<text x="28" y="475" fill="${muted}" font-family="ui-monospace,monospace" font-size="9">${escapeXml(commitStatus)}</text>` : ''}
         </g>

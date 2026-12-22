@@ -1,6 +1,6 @@
-# GitHub Solar Orbits
+# GitCanvas
 
-GitHub Solar Orbits turns public GitHub activity into animated SVG visualizations. Add an endpoint image to a GitHub profile README to show language activity, project relationships, or repositories as a transit map.
+GitCanvas turns public GitHub activity into animated SVG visualizations. Add an endpoint image to a GitHub profile README to show language activity, project relationships, or repositories as a transit map.
 
 ## Visualizations
 
@@ -17,14 +17,14 @@ All endpoints return SVG and support `mode=dark` (default) or `mode=light`. Priv
 Deploy your own instance first (see [Deployment](docs/DEPLOYMENT.md)), then add an image URL to your GitHub profile README. Replace the host and username with your deployment and GitHub username:
 
 ```markdown
-![GitHub Solar Orbits](https://YOUR-DEPLOYMENT.vercel.app/api/solar-orbits?username=YOUR-USERNAME&mode=dark)
+![GitCanvas](https://gitcanvasbd.vercel.app/api/solar-orbits?username=YOUR-USERNAME&mode=dark)
 ```
 
 Other examples:
 
 ```markdown
-![Project map](https://YOUR-DEPLOYMENT.vercel.app/api/map-graph?username=YOUR-USERNAME&mode=dark)
-![Language metro](https://YOUR-DEPLOYMENT.vercel.app/api/metro-map?username=YOUR-USERNAME&mode=light)
+![Project map](https://gitcanvasbd.vercel.app/api/map-graph?username=YOUR-USERNAME&mode=dark)
+![Language metro](https://gitcanvasbd.vercel.app/api/metro-map?username=YOUR-USERNAME&mode=light)
 ```
 
 See the [API reference](docs/API.md) for all parameters, response details, and examples.
