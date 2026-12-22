@@ -23,21 +23,26 @@ function getAvatarUrl(requestedAvatar, profileAvatar) {
   return '';
 }
 
-function getLanguageLogo(name, label) {
-  const logos = {
-    JavaScript: '<rect x="-12" y="-12" width="24" height="24" rx="3" fill="#f1e05a"/><text x="8" y="8" text-anchor="end" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#18181b">JS</text>',
-    TypeScript: '<rect x="-12" y="-12" width="24" height="24" rx="3" fill="#3178c6"/><text x="8" y="8" text-anchor="end" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#fff">TS</text>',
-    Python: '<path d="M0-12c-8 0-8 4-8 8v4h12v2h-16v5c0 4 4 5 8 5h8c4 0 5-3 5-7V-4c0-5-3-8-9-8" fill="#3572a5"/><circle cx="-4" cy="-7" r="1.2" fill="#fff"/><path d="M0 12c8 0 8-4 8-8V0H-4v-2h16v-5c0-4-4-5-8-5h-8c-4 0-5 3-5 7v9c0 5 3 8 9 8" fill="#ffd43b"/><circle cx="4" cy="7" r="1.2" fill="#fff"/>',
-    Java: '<path d="M-5-10c5 3-5 4 1 7M1-12c5 4-5 5 1 8M-10 0h19l-2 8H-7zM-12 11c6 3 18 3 24 0" fill="none" stroke="#f89820" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
-    HTML: '<path d="M-11-12h22l-2 21-9 4-9-4z" fill="#e34c26"/><text y="7" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="700" fill="#fff">5</text>',
-    CSS: '<path d="M-11-12h22l-2 21-9 4-9-4z" fill="#563d7c"/><text y="7" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="700" fill="#fff">3</text>',
-    SCSS: '<path d="M-11-12h22l-2 21-9 4-9-4z" fill="#c6538c"/><text y="7" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#fff">S</text>',
-    'C++': '<text y="6" text-anchor="middle" font-family="Arial,sans-serif" font-size="21" font-weight="700" fill="#fff">C<tspan font-size="10">++</tspan></text>',
-    C: '<circle r="11" fill="none" stroke="#fff" stroke-width="3"/><text y="7" text-anchor="middle" font-family="Arial,sans-serif" font-size="18" font-weight="700" fill="#fff">C</text>',
-    Go: '<text y="7" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#fff">Go</text>',
-    Rust: '<path d="M0-12 11-6 11 6 0 12-11 6-11-6z" fill="#fff"/><text y="5" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="700" fill="#8b4513">R</text>'
+function getLanguageLogo(name, label, isDark) {
+  const iconIds = {
+    JavaScript: 'js',
+    TypeScript: 'ts',
+    Python: 'py',
+    Java: 'java',
+    HTML: 'html',
+    CSS: 'css',
+    SCSS: 'scss',
+    C: 'c',
+    'C++': 'cpp',
+    Go: 'go',
+    Rust: 'rust'
   };
-  return logos[name] || `<text y="5" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#fff">${escapeXml(label)}</text>`;
+  const iconId = iconIds[name];
+  if (!iconId) {
+    return `<text y="5" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#fff">${escapeXml(label)}</text>`;
+  }
+  const theme = isDark ? 'dark' : 'light';
+  return `<image href="${escapeXml(`https://skillicons.dev/icons?i=${iconId}&theme=${theme}`)}" x="-12" y="-12" width="24" height="24" preserveAspectRatio="xMidYMid meet"/>`;
 }
 
 export default async function handler(req, res) {
@@ -105,6 +110,7 @@ export default async function handler(req, res) {
       HTML: '5',
       CSS: '3'
     };
+    const isDark = mode !== 'light';
     const topLangs = Object.entries(langMap)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 5)
@@ -122,10 +128,13 @@ export default async function handler(req, res) {
         if (event.type === 'PushEvent' && event.repo?.name) {
           const shortName = event.repo.name.split('/')[1] || event.repo.name;
           if (!recentRepos.includes(shortName)) recentRepos.push(shortName);
-          if (recentRepos.length === 6) break;
+          if (recentRepos.length === 30) break;
         }
       }
     }
+    const minComets = Math.min(3, recentRepos.length);
+    const maxComets = Math.min(8, recentRepos.length);
+    const cometCount = minComets + Math.floor(Math.random() * (maxComets - minComets + 1));
 
     let randomSeed = Array.from(safeUsername).reduce((seed, character) => (
       Math.imul(seed ^ character.charCodeAt(0), 16777619) >>> 0
@@ -170,7 +179,7 @@ export default async function handler(req, res) {
           <g>
             <circle r="${planetRadius}" fill="${lang.color}"/>
             <circle r="${planetRadius}" fill="url(#shade)"/>
-            <g aria-label="${escapeXml(lang.name)} logo">${getLanguageLogo(lang.name, lang.label)}</g>
+            <g aria-label="${escapeXml(lang.name)} logo">${getLanguageLogo(lang.name, lang.label, isDark)}</g>
             ${moons}
             <text y="${planetRadius + 17}" font-family="ui-monospace,monospace" font-size="11" fill="#e6edf3" text-anchor="middle">${label}</text>
           </g>
@@ -181,22 +190,25 @@ export default async function handler(req, res) {
       `;
     }).join('');
 
-    const comets = recentRepos.map((repoName, index) => {
-      const launchY = 70 + ((index * 79 + 37) % 360);
-      const arrivalY = 70 + ((index * 113 + 91) % 360);
-      const duration = 13 + index * 1.7;
-      const delay = index * 2.4;
+    const comets = recentRepos.slice(0, cometCount).map(repoName => {
+      const fromRight = Math.random() < 0.5;
+      const startX = fromRight ? 940 : -60;
+      const endX = fromRight ? -60 : 940;
+      const startY = 55 + Math.random() * 45;
+      const endY = 420 + Math.random() * 45;
+      const duration = 13 + Math.random() * 8;
+      const delay = Math.random() * 8;
+      const tailX = fromRight ? 90 : -90;
       return `
-      <g class="comet" style="animation-delay:${delay}s;animation-duration:${duration}s">
-        <line x1="0" y1="0" x2="-90" y2="-24" stroke="#fff" stroke-opacity=".6" stroke-width="2"/>
+      <g class="comet" style="animation-delay:${delay.toFixed(2)}s;animation-duration:${duration.toFixed(2)}s">
+        <line x1="0" y1="0" x2="${tailX}" y2="-24" stroke="#fff" stroke-opacity=".6" stroke-width="2"/>
         <circle r="3.5" fill="#fff"/>
         <text x="8" y="-6" font-family="ui-monospace,monospace" font-size="11" fill="#fff" opacity=".85">${escapeXml(repoName)}</text>
-        <animateMotion dur="${duration}s" begin="${delay}s" repeatCount="indefinite" path="M-60,${launchY} L1000,${arrivalY}"/>
+        <animateMotion dur="${duration.toFixed(2)}s" begin="${delay.toFixed(2)}s" repeatCount="indefinite" path="M${startX},${startY.toFixed(1)} L${endX},${endY.toFixed(1)}"/>
       </g>
     `;
     }).join('');
 
-    const isDark = mode !== 'light';
     const bg = isDark ? '#05070f' : '#f8fafc';
     const text = isDark ? '#e6edf3' : '#0f172a';
     const muted = isDark ? '#94a3b8' : '#475569';
