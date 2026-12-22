@@ -23,26 +23,39 @@ function getAvatarUrl(requestedAvatar, profileAvatar) {
   return '';
 }
 
+const languageMetadata = {
+  JavaScript: { icon: 'js', color: '#F7DF1E', label: 'JS' },
+  TypeScript: { icon: 'ts', color: '#3178C6', label: 'TS' },
+  Python: { icon: 'py', color: '#3776AB', label: 'Py' },
+  Java: { icon: 'java', color: '#ED8B00', label: 'J' },
+  HTML: { icon: 'html', color: '#E34F26', label: '5' },
+  CSS: { icon: 'css', color: '#1572B6', label: '3' },
+  SCSS: { icon: 'scss', color: '#CD6799', label: 'S' },
+  C: { icon: 'c', color: '#A8B9CC', label: 'C' },
+  'C++': { icon: 'cpp', color: '#00599C', label: 'C++' },
+  'C#': { icon: 'cs', color: '#512BD4', label: 'C#' },
+  Go: { icon: 'go', color: '#00ADD8', label: 'Go' },
+  Rust: { icon: 'rust', color: '#DEA584', label: 'Rs' },
+  PHP: { icon: 'php', color: '#777BB4', label: 'PHP' },
+  Ruby: { icon: 'ruby', color: '#CC342D', label: 'Rb' },
+  Swift: { icon: 'swift', color: '#F05138', label: 'Sw' },
+  Kotlin: { icon: 'kotlin', color: '#7F52FF', label: 'Kt' },
+  Dart: { icon: 'dart', color: '#0175C2', label: 'Dart' },
+  R: { icon: 'r', color: '#276DC3', label: 'R' },
+  Bash: { icon: 'bash', color: '#4EAA25', label: 'Sh' },
+  Shell: { icon: 'bash', color: '#4EAA25', label: 'Sh' },
+  Lua: { icon: 'lua', color: '#000080', label: 'Lua' },
+  Scala: { icon: 'scala', color: '#DC322F', label: 'Sc' },
+  Perl: { icon: 'perl', color: '#39457E', label: 'Pl' }
+};
+
 function getLanguageLogo(name, label, isDark) {
-  const iconIds = {
-    JavaScript: 'js',
-    TypeScript: 'ts',
-    Python: 'py',
-    Java: 'java',
-    HTML: 'html',
-    CSS: 'css',
-    SCSS: 'scss',
-    C: 'c',
-    'C++': 'cpp',
-    Go: 'go',
-    Rust: 'rust'
-  };
-  const iconId = iconIds[name];
-  if (!iconId) {
+  const language = languageMetadata[name];
+  if (!language) {
     return `<text y="5" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#fff">${escapeXml(label)}</text>`;
   }
   const theme = isDark ? 'dark' : 'light';
-  return `<image href="${escapeXml(`https://skillicons.dev/icons?i=${iconId}&theme=${theme}`)}" x="-12" y="-12" width="24" height="24" preserveAspectRatio="xMidYMid meet"/>`;
+  return `<image href="${escapeXml(`https://skillicons.dev/icons?i=${language.icon}&theme=${theme}`)}" x="-12" y="-12" width="24" height="24" preserveAspectRatio="xMidYMid meet"/>`;
 }
 
 export default async function handler(req, res) {
@@ -91,25 +104,6 @@ export default async function handler(req, res) {
       });
     }
 
-    const langColors = {
-      JavaScript: '#f1e05a',
-      HTML: '#e34c26',
-      CSS: '#ab8fc7',
-      SCSS: '#c6538c',
-      Java: '#b07219',
-      C: '#555555',
-      'C++': '#f34b7d',
-      Python: '#3572A5',
-      TypeScript: '#3178c6'
-    };
-    const langLabels = {
-      JavaScript: 'JS',
-      TypeScript: 'TS',
-      Java: 'J',
-      Python: 'Py',
-      HTML: '5',
-      CSS: '3'
-    };
     const isDark = mode !== 'light';
     const topLangs = Object.entries(langMap)
       .sort((a, b) => b[1] - a[1])
@@ -118,8 +112,8 @@ export default async function handler(req, res) {
         name,
         count,
         pct: Math.round((count / (totalCount || 1)) * 100),
-        color: langColors[name] || '#38bdf8',
-        label: langLabels[name] || name.slice(0, 2)
+        color: languageMetadata[name]?.color || '#38bdf8',
+        label: languageMetadata[name]?.label || name.slice(0, 2)
       }));
 
     const recentRepos = [];
@@ -163,13 +157,34 @@ export default async function handler(req, res) {
       const begin = (-index * 18.1).toFixed(1);
       const orbitId = `orbit-${index}`;
       const planetRadius = Math.max(14.5, 20.5 - index * 1.5);
-      const moonCount = Math.min(lang.count, 2);
-      const moons = Array.from({ length: moonCount }, (_, moonIndex) => `
-        <g>
-          <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="${4 + moonIndex * 2}s" repeatCount="indefinite"/>
-          <circle cx="${planetRadius + 9 + moonIndex * 7}" cy="0" r="2.6" fill="#d8dee9"/>
-        </g>
-      `).join('');
+      const moonCount = lang.count;
+      const moons = moonCount > 4
+        ? (() => {
+          const beltRadius = planetRadius + 10;
+          const beltRy = beltRadius * 0.55;
+          const majorMoons = new Set([0, Math.floor(moonCount / 3), Math.floor((moonCount * 2) / 3)]);
+          const beltMoons = Array.from({ length: moonCount }, (_, moonIndex) => {
+            const angle = moonIndex * 2.399963229728653;
+            const radiusOffset = (moonIndex % 5) - 2;
+            const x = Math.cos(angle) * (beltRadius + radiusOffset);
+            const y = Math.sin(angle) * (beltRy + radiusOffset / 2);
+            const radius = majorMoons.has(moonIndex) ? 2.4 : 1.15;
+            return `<circle class="moon" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${radius}" fill="#d8dee9" opacity="${majorMoons.has(moonIndex) ? '.95' : '.65'}"/>`;
+          }).join('');
+          return `
+            <ellipse class="asteroid-belt" rx="${beltRadius}" ry="${beltRy}" fill="none" stroke="${lang.color}" stroke-opacity=".28" stroke-width="1" stroke-dasharray="2 4"/>
+            <g>
+              <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="${28 + index * 3}s" repeatCount="indefinite"/>
+              ${beltMoons}
+            </g>
+          `;
+        })()
+        : Array.from({ length: moonCount }, (_, moonIndex) => `
+            <g>
+              <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="${4 + moonIndex * 2}s" repeatCount="indefinite"/>
+              <circle class="moon" cx="${planetRadius + 8 + moonIndex * 5}" cy="0" r="2.6" fill="#d8dee9"/>
+            </g>
+          `).join('');
       const label = `${escapeXml(lang.name)} ${lang.pct}%`;
 
       orbitEllipses.push(`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="#fff" stroke-opacity=".12" stroke-dasharray="3 6"/>`);
@@ -242,7 +257,7 @@ export default async function handler(req, res) {
           <circle cx="${cx}" cy="${cy}" r="38" fill="#ffd36b"/>
           ${avatarMarkup}
           ${comets}
-          <text x="28" y="493" fill="${muted}" font-family="ui-monospace,monospace" font-size="10">DATA: PUBLIC GITHUB REPOSITORIES + PUSH EVENTS</text>
+          <text x="28" y="493" fill="${muted}" font-family="ui-monospace,monospace" font-size="10">nosib.dev</text>
           <text x="852" y="493" fill="${muted}" font-family="ui-monospace,monospace" font-size="10" text-anchor="end">PLANETS: LANGUAGES  ·  MOONS: REPOSITORIES  ·  COMETS: RECENT PUSHES</text>
         </g>
       </svg>
