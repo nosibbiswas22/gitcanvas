@@ -94,15 +94,27 @@ export default async function handler(req, res) {
     }
 
     const langMap = {};
+    const repositoriesByLanguage = {};
+    const repositorySizes = new Map();
     let totalCount = 0;
     if (Array.isArray(repos)) {
       repos.forEach(repo => {
+        const repoName = String(repo.name || '');
+        const repoSize = Number.isFinite(repo.size) ? Math.max(0, repo.size) : 0;
+        if (repoName) repositorySizes.set(repoName.toLowerCase(), repoSize);
         if (!repo.fork && repo.language) {
           langMap[repo.language] = (langMap[repo.language] || 0) + 1;
+          if (!repositoriesByLanguage[repo.language]) repositoriesByLanguage[repo.language] = [];
+          repositoriesByLanguage[repo.language].push({ name: repoName, size: repoSize });
           totalCount++;
         }
       });
     }
+    const largestRepoSize = Math.max(0, ...repositorySizes.values());
+    const getSizeRatio = size => {
+      if (!Number.isFinite(size) || largestRepoSize === 0) return 0.5;
+      return Math.log1p(Math.max(0, size)) / Math.log1p(largestRepoSize);
+    };
 
     const isDark = mode !== 'light';
     const muted = isDark ? '#94a3b8' : '#475569';
@@ -114,7 +126,8 @@ export default async function handler(req, res) {
         count,
         pct: Math.round((count / (totalCount || 1)) * 100),
         color: languageMetadata[name]?.color || '#38bdf8',
-        label: languageMetadata[name]?.label || name.slice(0, 2)
+        label: languageMetadata[name]?.label || name.slice(0, 2),
+        repositories: repositoriesByLanguage[name] || []
       }));
 
     const recentCommits = [];
@@ -154,7 +167,10 @@ export default async function handler(req, res) {
       const y = random() * 520;
       const radius = 0.35 + random() * 1.05;
       const opacity = 0.25 + random() * 0.5;
-      return `<circle cx="${x}" cy="${y}" r="${radius}" fill="#fff" opacity="${opacity.toFixed(2)}"/>`;
+      const twinkleDuration = 5 + random() * 9;
+      const twinkleDelay = random() * twinkleDuration;
+      const baseOpacity = opacity.toFixed(2);
+      return `<circle class="star" cx="${x}" cy="${y}" r="${radius}" fill="#fff" opacity="${baseOpacity}"><animate attributeName="opacity" values="${baseOpacity};1;${baseOpacity};${baseOpacity}" keyTimes="0;0.015;0.04;1" dur="${twinkleDuration.toFixed(1)}s" begin="${twinkleDelay.toFixed(1)}s" repeatCount="indefinite"/></circle>`;
     }).join('');
 
     const cx = 440;
@@ -193,25 +209,31 @@ export default async function handler(req, res) {
             const radiusOffset = (moonIndex % 5) - 2;
             const x = Math.cos(angle) * (beltRadius + radiusOffset);
             const y = Math.sin(angle) * (beltRy + radiusOffset / 2);
-            const radius = majorMoons.has(moonIndex) ? 2.4 : 1.15;
-            return `<circle class="moon" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${radius}" fill="#d8dee9" opacity="${majorMoons.has(moonIndex) ? '.95' : '.65'}"/>`;
+            const projectSize = getSizeRatio(lang.repositories[moonIndex]?.size);
+            const radius = 1.1 + projectSize * 1.8;
+            const majorMoon = majorMoons.has(moonIndex);
+            return `<circle class="moon${majorMoon ? ' major-moon' : ''}" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${radius.toFixed(2)}" fill="#d8dee9" opacity="${majorMoon ? '.95' : '.65'}" stroke="${majorMoon ? '#fff' : 'none'}" stroke-width=".6"/>`;
           }).join('');
           return `
             <ellipse class="asteroid-belt-inner" rx="${beltRadius - 3}" ry="${beltRy - 1.5}" fill="none" stroke="${lang.color}" stroke-opacity=".12" stroke-width="1"/>
             <ellipse class="asteroid-belt-outer" rx="${beltRadius + 3}" ry="${beltRy + 1.5}" fill="none" stroke="${lang.color}" stroke-opacity=".22" stroke-width="1" stroke-dasharray="2 4"/>
             <g>
-              <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="${38 + index * 4}s" repeatCount="indefinite"/>
+              <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="${70 + index * 8}s" repeatCount="indefinite"/>
               ${asteroids}
               ${beltMoons}
             </g>
           `;
         })()
-        : Array.from({ length: moonCount }, (_, moonIndex) => `
+        : lang.repositories.map((repo, moonIndex) => {
+          const projectSize = getSizeRatio(repo.size);
+          const radius = 1.5 + projectSize * 2.2;
+          return `
             <g>
-              <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="${4 + moonIndex * 2}s" repeatCount="indefinite"/>
-              <circle class="moon" cx="${planetRadius + 8 + moonIndex * 5}" cy="0" r="2.6" fill="#d8dee9"/>
+              <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="${16 + moonIndex * 6}s" repeatCount="indefinite"/>
+              <circle class="moon" cx="${planetRadius + 8 + moonIndex * 5}" cy="0" r="${radius.toFixed(2)}" fill="#d8dee9"/>
             </g>
-          `).join('');
+          `;
+        }).join('');
       const label = `${escapeXml(lang.name)} ${lang.pct}%`;
 
       orbitEllipses.push(`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="#fff" stroke-opacity=".12" stroke-dasharray="3 6"/>`);
@@ -240,14 +262,24 @@ export default async function handler(req, res) {
       const endY = 420 + Math.random() * 45;
       const duration = 18 + Math.random() * 4;
       const delay = index * 12 + Math.random() * 2;
-      const tailX = fromRight ? 90 : -90;
+      const repoSize = repositorySizes.get(commit.repoName.toLowerCase());
+      const sizeRatio = getSizeRatio(repoSize);
+      const headRadius = 2.4 + sizeRatio * 2.4;
+      const glowRadius = headRadius * 3.2;
+      const tailLength = 60 + sizeRatio * 100;
+      const tailWidth = 2 + sizeRatio * 5;
+      const tailX = fromRight ? tailLength : -tailLength;
+      const tailY = -tailLength * 0.24;
+      const tailGradient = fromRight ? 'url(#comet-tail-right)' : 'url(#comet-tail-left)';
+      const tail = `M0,${(-tailWidth).toFixed(1)} Q${(tailX * 0.45).toFixed(1)},${(tailY - tailWidth * 0.4).toFixed(1)} ${tailX.toFixed(1)},${tailY.toFixed(1)} Q${(tailX * 0.45).toFixed(1)},${(tailY + tailWidth * 0.4).toFixed(1)} 0,${tailWidth.toFixed(1)} Z`;
       const message = commit.message.length > 54 ? `${commit.message.slice(0, 51)}...` : commit.message;
       const commitLabel = `${commit.repoName}${commit.sha ? ` · ${commit.sha}` : ''}`;
       return `
       <g class="comet" style="animation-delay:${delay.toFixed(2)}s;animation-duration:${duration.toFixed(2)}s">
-        <line x1="0" y1="0" x2="${tailX}" y2="-24" stroke="#fff" stroke-opacity=".6" stroke-width="2"/>
-        <circle r="8" fill="url(#comet-glow)" opacity=".75"/>
-        <circle r="3.5" fill="#fff"/>
+        <path class="comet-tail" d="${tail}" fill="${tailGradient}"/>
+        <line x1="0" y1="0" x2="${tailX.toFixed(1)}" y2="${tailY.toFixed(1)}" stroke="#fff" stroke-opacity=".4" stroke-width="${(tailWidth * 0.25).toFixed(2)}" stroke-linecap="round"/>
+        <circle r="${glowRadius.toFixed(2)}" fill="url(#comet-glow)" opacity=".8"/>
+        <circle r="${headRadius.toFixed(2)}" fill="#fff" stroke="#bae6fd" stroke-width="1"/>
         <text x="10" y="-4" font-family="ui-monospace,monospace" font-size="9" fill="#fff" opacity=".95">${escapeXml(message)}</text>
         <text x="10" y="9" font-family="ui-monospace,monospace" font-size="8" fill="${muted}">${escapeXml(commitLabel)}</text>
         <animateMotion dur="${duration.toFixed(2)}s" begin="${delay.toFixed(2)}s" repeatCount="indefinite" path="M${startX},${startY.toFixed(1)} L${endX},${endY.toFixed(1)}"/>
@@ -275,6 +307,8 @@ export default async function handler(req, res) {
           <clipPath id="face"><circle cx="${cx}" cy="${cy}" r="34"/></clipPath>
           <radialGradient id="sunglow"><stop offset="0" stop-color="#ffd36b" stop-opacity=".55"/><stop offset="1" stop-color="#ffd36b" stop-opacity="0"/></radialGradient>
           <radialGradient id="comet-glow"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+          <linearGradient id="comet-tail-left" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a78bfa" stop-opacity="0"/><stop offset=".55" stop-color="#c4b5fd" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></linearGradient>
+          <linearGradient id="comet-tail-right" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".45" stop-color="#c4b5fd" stop-opacity=".3"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0"/></linearGradient>
           <radialGradient id="shade" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient>
         </defs>
         <g clip-path="url(#space)">
@@ -289,7 +323,7 @@ export default async function handler(req, res) {
           ${avatarMarkup}
           ${comets}
           <text x="28" y="493" fill="${muted}" font-family="ui-monospace,monospace" font-size="10">nosib.dev</text>
-          <text x="852" y="493" fill="${muted}" font-family="ui-monospace,monospace" font-size="10" text-anchor="end">PLANETS: LANGUAGES  ·  MOONS: REPOSITORIES  ·  COMETS: RECENT PUSHES</text>
+          <text x="852" y="493" fill="${muted}" font-family="ui-monospace,monospace" font-size="10" text-anchor="end">MOONS + COMET SIZE: REPOSITORY SIZE  ·  COMET LABELS: RECENT COMMITS</text>
         </g>
       </svg>
     `;
