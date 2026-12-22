@@ -105,6 +105,7 @@ export default async function handler(req, res) {
     }
 
     const isDark = mode !== 'light';
+    const muted = isDark ? '#94a3b8' : '#475569';
     const topLangs = Object.entries(langMap)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 5)
@@ -116,18 +117,27 @@ export default async function handler(req, res) {
         label: languageMetadata[name]?.label || name.slice(0, 2)
       }));
 
-    const recentRepos = [];
+    const recentCommits = [];
+    const seenCommits = new Set();
     if (Array.isArray(events)) {
       for (const event of events) {
-        if (event.type === 'PushEvent' && event.repo?.name) {
-          const shortName = event.repo.name.split('/')[1] || event.repo.name;
-          if (!recentRepos.includes(shortName)) recentRepos.push(shortName);
-          if (recentRepos.length === 30) break;
+        if (event.type !== 'PushEvent' || !event.repo?.name || !Array.isArray(event.payload?.commits)) continue;
+        const repoName = event.repo.name.split('/')[1] || event.repo.name;
+        for (const commit of [...event.payload.commits].reverse()) {
+          const message = String(commit.message || '').split(/\r?\n/, 1)[0].trim();
+          if (!message) continue;
+          const sha = String(commit.sha || '');
+          const identity = sha || `${repoName}:${message}`;
+          if (seenCommits.has(identity)) continue;
+          seenCommits.add(identity);
+          recentCommits.push({ repoName, message, sha: sha.slice(0, 7) });
+          if (recentCommits.length === 30) break;
         }
+        if (recentCommits.length === 30) break;
       }
     }
-    const minComets = Math.min(3, recentRepos.length);
-    const maxComets = Math.min(8, recentRepos.length);
+    const minComets = Math.min(3, recentCommits.length);
+    const maxComets = Math.min(8, recentCommits.length);
     const cometCount = minComets + Math.floor(Math.random() * (maxComets - minComets + 1));
 
     let randomSeed = Array.from(safeUsername).reduce((seed, character) => (
@@ -222,20 +232,24 @@ export default async function handler(req, res) {
       `;
     }).join('');
 
-    const comets = recentRepos.slice(0, cometCount).map(repoName => {
+    const comets = recentCommits.slice(0, cometCount).map((commit, index) => {
       const fromRight = Math.random() < 0.5;
       const startX = fromRight ? 940 : -60;
       const endX = fromRight ? -60 : 940;
       const startY = 55 + Math.random() * 45;
       const endY = 420 + Math.random() * 45;
-      const duration = 13 + Math.random() * 8;
-      const delay = Math.random() * 8;
+      const duration = 18 + Math.random() * 4;
+      const delay = index * 12 + Math.random() * 2;
       const tailX = fromRight ? 90 : -90;
+      const message = commit.message.length > 54 ? `${commit.message.slice(0, 51)}...` : commit.message;
+      const commitLabel = `${commit.repoName}${commit.sha ? ` · ${commit.sha}` : ''}`;
       return `
       <g class="comet" style="animation-delay:${delay.toFixed(2)}s;animation-duration:${duration.toFixed(2)}s">
         <line x1="0" y1="0" x2="${tailX}" y2="-24" stroke="#fff" stroke-opacity=".6" stroke-width="2"/>
+        <circle r="8" fill="url(#comet-glow)" opacity=".75"/>
         <circle r="3.5" fill="#fff"/>
-        <text x="8" y="-6" font-family="ui-monospace,monospace" font-size="11" fill="#fff" opacity=".85">${escapeXml(repoName)}</text>
+        <text x="10" y="-4" font-family="ui-monospace,monospace" font-size="9" fill="#fff" opacity=".95">${escapeXml(message)}</text>
+        <text x="10" y="9" font-family="ui-monospace,monospace" font-size="8" fill="${muted}">${escapeXml(commitLabel)}</text>
         <animateMotion dur="${duration.toFixed(2)}s" begin="${delay.toFixed(2)}s" repeatCount="indefinite" path="M${startX},${startY.toFixed(1)} L${endX},${endY.toFixed(1)}"/>
       </g>
     `;
@@ -243,7 +257,6 @@ export default async function handler(req, res) {
 
     const bg = isDark ? '#05070f' : '#f8fafc';
     const text = isDark ? '#e6edf3' : '#0f172a';
-    const muted = isDark ? '#94a3b8' : '#475569';
     const avatarMarkup = avatarImage
       ? `<image href="${avatarImage}" x="${cx - 34}" y="${cy - 34}" width="68" height="68" clip-path="url(#face)"/>`
       : `<text x="${cx}" y="${cy + 5}" text-anchor="middle" font-family="ui-monospace,monospace" font-size="24" font-weight="700" fill="#3f2a00">${escapeXml(safeUsername.slice(0, 1).toUpperCase())}</text>`;
@@ -261,6 +274,7 @@ export default async function handler(req, res) {
           <clipPath id="space"><rect width="880" height="520" rx="16"/></clipPath>
           <clipPath id="face"><circle cx="${cx}" cy="${cy}" r="34"/></clipPath>
           <radialGradient id="sunglow"><stop offset="0" stop-color="#ffd36b" stop-opacity=".55"/><stop offset="1" stop-color="#ffd36b" stop-opacity="0"/></radialGradient>
+          <radialGradient id="comet-glow"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
           <radialGradient id="shade" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient>
         </defs>
         <g clip-path="url(#space)">
